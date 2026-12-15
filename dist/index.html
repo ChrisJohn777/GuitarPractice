@@ -13,7 +13,13 @@
 <div class="scene"><div class="meta"><button id="openMenu"><i data-i="list"></i><span id="currentPart"></span><i data-i="chev"></i></button><div id="dots"></div><button id="origin"><i data-i="book"></i>对照原谱</button></div>
 <div id="lyrics"></div><div id="live"></div></div>
 <div id="chainStrip" hidden><button id="chainName"></button><span id="chainCount"></span><span id="chainNext"></span><button id="chainHome">回开头</button><button id="chainOff">退出连段</button></div>
-<div class="listenTools"><button id="chainOpen"><i data-i="next"></i>连段练习</button><button id="mic" class="primary">实时跟练</button><button id="compare"><span></span>录音对比</button><button id="rhythmScore">节奏评分</button><button id="checkSound"><i data-i="wave"></i>收音测试</button><button id="reviewTake" hidden>上次反馈</button><button id="editSong" hidden>编辑谱子</button><div id="lessonNote">建议戴耳机</div></div>
+<div class="listenTools">
+<button id="compare"><span></span>录音对比</button>
+<button id="chainOpen"><i data-i="next"></i>连段练习</button>
+<button id="toggleTools" aria-controls="otherTools" aria-expanded="false">更多工具 ▾</button>
+<div id="lessonNote">建议戴耳机</div>
+<div id="otherTools" hidden><button id="mic">实时跟练</button><button id="rhythmScore">节奏评分</button><button id="checkSound"><i data-i="wave"></i>收音测试</button><button id="reviewTake" hidden>上次反馈</button><button id="editSong" hidden>编辑谱子</button></div>
+</div>
 <div id="listenBar" hidden><div class="row"><strong id="meterTitle"></strong><div class="level"><div id="signal"></div></div><button id="endTake">结束</button></div><div class="tiles"><div>和弦<b id="earChord"></b></div><div>右手节奏<b id="earBeat"></b></div><div>唱词入拍<b id="earVoice"></b></div></div><div id="heardLine"></div></div>
 <div class="sheet">
 <div class="row"><h2><i data-i="pulse"></i>弹唱对拍</h2><div id="measures"></div><button id="key" aria-label="读谱" class="quiet"><i data-i="help"></i>读谱</button></div>
@@ -21,9 +27,9 @@
 <div id="endingPreview" hidden></div>
 <div class="foot"><i data-i="bulb"></i><span id="tip"></span></div>
 </div></section>
-<div class="hands"><section class="panel"><div class="row"><h2><i data-i="grid"></i>左手换和弦</h2><button id="more" class="quiet">查看指法 <i data-i="chev"></i></button></div><div id="pair"></div><div id="change"></div></section>
+<details class="handGuide"><summary>查看左右手指法</summary><div class="hands"><section class="panel"><div class="row"><h2><i data-i="grid"></i>左手换和弦</h2><button id="more" class="quiet">查看指法 <i data-i="chev"></i></button></div><div id="pair"></div><div id="change"></div></section>
 <section class="panel right"><div class="row"><h2><i data-i="hand"></i>右手拨弦</h2><span id="count"></span></div><div id="plucks"></div><div id="act"></div><div id="finger"></div></section></div>
-</main></div>
+</details></main></div>
 <div class="wrap sub" id="mySongs" hidden><div class="row"><h1>我的曲库</h1><button class="primary" id="addSong">＋ 上传新谱</button></div><p>谱子保存在这个浏览器里。可导出练习文本备份，换设备时再导入。</p><div id="songList"></div></div>
 <div class="wrap sub" id="library" hidden><h1>和弦图鉴</h1><p>从左到右为六弦到一弦，品位从变调夹算起。点按和弦卡查看指法和实际换法。</p><div id="cards"></div></div>
 <div class="wrap sub" id="source" hidden><div class="row"><h1>泪桥 · 原谱</h1><div id="pages"></div><button id="zoom"><i data-i="zoom"></i>放大</button></div><p>革命吉他制谱 · 变调夹 6 品 · 可放大后左右滑动</p><div id="paper"><img alt="泪桥原谱" id="scan"><object id="pdfView" type="application/pdf" hidden></object><a id="pdfLink" hidden target="_blank" rel="noopener">打开 PDF</a><div id="plain" hidden></div></div></div>

@@ -1,7 +1,13 @@
 // Recording is opt-in. The ordinary live lesson never calls init or write.
 const Takes=(()=>{
+ $('toggleTools').onclick=()=>{
+  const tools=$('otherTools'),button=$('toggleTools')
+  tools.hidden=!tools.hidden
+  button.setAttribute('aria-expanded',String(!tools.hidden))
+  button.textContent=tools.hidden?'更多工具 ▾':'收起工具 ▴'
+ }
  const pad=.26, names=['本次录音','谱面示范','上次录音'], colors=['#89eed0','#bbafff','#f8c48d']
- let current,dbJob,offset=0,click=false
+ let current,dbJob,offset=0,click=false,preferredTrack='2'
  const temp=new Map()
  function db(){
   return dbJob??=new Promise((resolve,reject)=>{
@@ -133,7 +139,7 @@ const Takes=(()=>{
  const mean=arr=>Math.round(arr.reduce((n,x)=>n+Math.abs(x),0)/arr.length)
  function summary(v){
   const [a,b]=v.items
-  if(!a)return '预备四拍后，只弹吉他。录完按小节评节奏，补偿为 0 时自动检测预备拍回声。'
+  if(!a)return '预备四拍后开始弹琴，录音时示范自动静音。'
   let text=''
   if(b){
    const both=a.notes.map((n,i)=>i).filter(i=>a.notes[i].state&&b.notes[i]?.state)
@@ -155,7 +161,7 @@ const Takes=(()=>{
   const pct=v.pos/v.duration*100
   $('takeNeedle').style.left='calc('+pct+'% + var(--label) * '+(1-pct/100)+' - 1px)';$('takeSeek').value=v.pos
   $('takeTime').textContent=v.pos.toFixed(1)+' / '+v.duration.toFixed(1)+' s'
-  $('takePlay').innerHTML=icon(v.player?'pause':'play',17)+(v.player?'暂停':'播放')
+  $('takePlay').innerHTML=icon(v.player?'pause':'play',17)+(v.player?'暂停':v.id===1?'听示范':v.id===2?'听上次':'听本次')
   $$('[data-lane]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lane===v.id)))
   const at=v.pos-pad
   const i=v.p.hits.findLastIndex(h=>h.at<=at)
@@ -232,6 +238,12 @@ const Takes=(()=>{
  const template=`
  <div class="takeView">
   <div class="takeMeta"><strong id="takePart"></strong><span id="takeInfo"></span></div>
+  <div id="takeActions" class="takeFlex">
+   <button class="primary" id="begin" disabled><i></i>开始录音</button>
+   <label><input type="checkbox" id="takeClick">节拍器</label>
+   <span id="takeStore" role="status"></span>
+  </div>
+  <div class="warning" role="alert" id="micError"></div>
   <div id="takeSummary"></div>
   <div id="takeWaves"><div id="takeNeedle"></div></div>
   <div class="takeTransport">
@@ -243,31 +255,32 @@ const Takes=(()=>{
    <select id="takeAgainst" aria-label="对比对象"><option value="1">谱面示范</option><option value="2">上次录音</option></select>
    <span>→ 本次录音</span><button class="opt" id="takePair">依次试听</button>
   </div>
-  <button hidden id="takeFocus"></button>
-  <div id="takeHints">先听谱面示范。录音时示范自动静音，建议佩戴耳机。</div>
-  <div id="takeActions" class="takeFlex">
-   <button class="primary" id="begin" disabled><i></i>录制并比较</button>
-   <button id="takeTest">收音测试</button>
-   <label><input type="checkbox" id="takeClick">节拍器</label>
-   <button id="takeMore">延迟补偿</button>
-  </div>
-  <label id="takeDelay" hidden>延迟补偿 <output id="takeMs"></output><input type="range" min="-120" max="450" step="10" aria-label="录音延迟补偿"></label>
-  <div class="warning" role="alert" id="micError"></div>
-  <div id="takeResults">
+  <div id="takeHints">点波形试听示范，建议戴耳机。</div>
+  <details class="takeFold"><summary>收音与延迟设置</summary>
+   <div class="takeFlex"><button id="takeTest">收音测试</button><button id="takeMore">延迟补偿</button></div>
+   <label id="takeDelay" hidden>延迟补偿 <output id="takeMs"></output><input type="range" min="-120" max="450" step="10" aria-label="录音延迟补偿"></label>
+   <p>设为 0 时，自动检测预备拍回声。</p>
+  </details>
+  <details id="takeResults" class="takeFold">
+   <summary id="scoreLabel">评分与逐拍分析</summary>
+   <div id="takeScore"></div>
+   <button hidden id="takeFocus"></button>
    <details><summary>和弦识别</summary><div id="takeChords"></div></details>
    <div class="takeTable">
     <div class="takeHead"><span>小节-拍</span><span>谱面目标</span><span>本次起音</span><span>音高参考</span><span>上次起音</span></div>
     <div id="takeRows"></div>
    </div>
    <p>点一行依次听同一处。起音绿色表示合拍，橙色表示偏早或偏晚。音高仅供参考，和弦参与综合评分。</p>
+  </details>
+  <details class="takeFold"><summary>下载与管理录音</summary>
    <div class="takeFlex" id="takeFiles">
     <select aria-label="选择已录音频" id="takeFile"></select>
     <button id="takeDownload">下载 WAV</button><button id="takeDelete">删除</button>
    </div>
-  </div>
-  <p id="takePolicy"><span id="takeStore"></span>每段同速度保留最近两次，仅存此浏览器。试听自动平衡音量，WAV 保留原始音量。</p>
+  <p id="takePolicy">每段同速度保留最近两次，仅存此浏览器。试听自动平衡音量，WAV 保留原始音量。</p>
   <button id="takeClear">清除所有曲目的录音</button>
   <div id="takeAsk" hidden><span></span><button id="takeNo">取消</button><button id="takeYes">确认删除</button></div>
+  </details>
  </div>`
  function files(v){
   const file=$('takeFile')
@@ -332,7 +345,13 @@ const Takes=(()=>{
   v.id=items.length?0:1
   if(!guide)$('micError').textContent='浏览器未能生成示范音，可录音并对照谱面拍点。'
   $('takeSummary').textContent=summary(v)
-  if(items.length)$('takeSummary').insertAdjacentHTML('beforebegin',Rhythm.panel(p,items[0],items[1]))
+  $('takeFiles').hidden=!items.length
+  if(items.length){
+   $('takeScore').before($('takeSummary'))
+   $('takeScore').innerHTML=Rhythm.panel(p,items[0],items[1])
+   const score=Rhythm.grade(p,items[0]).score
+   if(score!=null)$('scoreLabel').textContent='节奏 '+score+' 分 · 查看逐拍分析'
+  }
   if(items.length&&(guide||items[1])){
    const tiles=$$('.takeView .barGrade')
    tiles.forEach(tile=>{
@@ -350,11 +369,12 @@ const Takes=(()=>{
   $('takeResults').hidden=$('takeAB').hidden=!items.length
   $('takeAgainst').options[1].disabled=items.length<2
   $('takeAgainst').options[0].disabled=!guide
-  if(!guide&&items.length>1)$('takeAgainst').value='2'
+  if(items.length>1&&(!guide||preferredTrack==='2'))$('takeAgainst').value='2'
+  $('takeAgainst').onchange=e=>preferredTrack=e.target.value
   $('takePair').disabled=!guide&&items.length<2
   $('takeStore').textContent=temp.has(key)?'本页暂存中。':items.length?'已保存到此浏览器。':''
   if(items.length){
-   $('takeHints').textContent=(items[0].seconds<p.dur-.12?'本次提前结束。':'')+'点击波形切换音轨。'+(items.length===1?'再录一次可对比上次录音。':'继续录制将替换最早一条，请先下载需要保留的录音。')
+   $('takeHints').textContent=(items[0].seconds<p.dur-.12?'本次提前结束。':'')+'点波形切换。'+(items.length===1?'再录一次可对比上次录音。':'再录将覆盖上次，可先下载。')
    $('begin').innerHTML='<i></i>再录一次'
   }
   v.tracks.forEach((track,i)=>{

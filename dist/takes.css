@@ -95,3 +95,24 @@ button.barGrade:hover{background:#24394a;border-color:#64827c}
 .coachStats small,.coachStats b{display:block}
 .coachStats small{color:#b8c9d5}
 .coachStats b{color:#94edd6;font-size:15px}
+
+/* Keep playback above the optional practice reports. */
+.listenTools #compare{background:var(--mint);color:#102822;border:0;font-size:16px;font-weight:700;gap:9px;padding:10px 18px}
+.listenTools #compare:hover{background:#b1f7e3}
+.listenTools #compare span{background:#185847;box-shadow:0 0 0 3px #136a5420}
+.listenTools #otherTools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:9px;width:100%;border-top:1px solid var(--edge);padding-top:9px;color:var(--text)}
+#toggleTools{color:#bec7da}
+.handGuide{margin:16px 0}
+.handGuide summary,.takeFold>summary{cursor:pointer;color:#c2cfdf;padding:12px 0}
+.takeFold{border-top:1px solid var(--edge)}
+.takeFold[open]{padding-bottom:10px}
+#takeActions{margin-bottom:4px}
+#takeActions #begin{padding:10px 20px;gap:9px}
+#takeStore{font-size:12px;margin-left:auto}
+#takeSummary:empty,.takeView #micError:empty{display:none}
+#takeAB{padding:12px 0}
+#takePair{border:1px solid #426b65}
+#takeHints{margin-bottom:12px}
+#takePlay{white-space:nowrap}
+#takeTime{white-space:nowrap}
+@media(max-width:480px){.listenTools #compare{padding:9px 11px;font-size:14px}.listenTools button{padding:6px;font-size:13px}#takeStore{margin:0}#takeTime{font-size:11px}}
