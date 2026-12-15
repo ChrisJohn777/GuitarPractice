@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>泪桥 · 弦间练习室</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="practice.css"><link rel="stylesheet" href="takes.css"></head>
+<body>
+<header><div class="wrap top"><div class="brand"><svg width="33" height="36" viewBox="0 0 36 38"><path fill="#8ce9ca" d="M2 12C-1 0 35-4 34 11Q33 24 20 35Q17 38 14 34Q5 25 2 12Z"/><path d="M9 16v3m4-7v10m5-14v17m5-13v9m4-6v3" stroke="#101817" stroke-width="2.4" stroke-linecap="round"/></svg>弦间<span>吉他练习室</span></div>
+<nav><button id="songs"><i data-i="plus"></i>曲库</button><button data-page="0" class="active"><i data-i="wave"></i>弹唱练习</button><button data-page="1"><i data-i="grid"></i>和弦图鉴</button><button data-page="2"><i data-i="book"></i>原谱</button></nav><button id="help" aria-label="使用说明" class="quiet"><i data-i="help"></i><span>使用说明</span></button></div></header>
+<div class="wrap layout" id="practice">
+<aside id="side"><div class="album"><div class="cover"></div><div><h1>泪桥</h1><div>AI 陶喆 · 革命吉他制谱</div></div><button id="closeMenu" aria-label="关闭目录"><i data-i="close"></i></button></div>
+<div class="spec"><span>Capo 6</span><span>1 = F♯</span><span>4 / 4 拍</span></div>
+<div class="sect"><b>练习段落</b><span>26 句</span></div>
+<div id="directory"></div></aside>
+<div id="shade"></div>
+<main>
+<section class="panel stage">
+<div class="scene"><div class="meta"><button id="openMenu"><i data-i="list"></i><span id="currentPart"></span><i data-i="chev"></i></button><div id="dots"></div><button id="origin"><i data-i="book"></i>对照原谱</button></div>
+<div id="lyrics"></div><div id="live"></div></div>
+<div id="chainStrip" hidden><button id="chainName"></button><span id="chainCount"></span><span id="chainNext"></span><button id="chainHome">回开头</button><button id="chainOff">退出连段</button></div>
+<div class="listenTools"><button id="chainOpen"><i data-i="next"></i>连段练习</button><button id="mic" class="primary">实时跟练</button><button id="compare"><span></span>录音对比</button><button id="rhythmScore">节奏评分</button><button id="checkSound"><i data-i="wave"></i>收音测试</button><button id="reviewTake" hidden>上次反馈</button><button id="editSong" hidden>编辑谱子</button><div id="lessonNote">建议戴耳机</div></div>
+<div id="listenBar" hidden><div class="row"><strong id="meterTitle"></strong><div class="level"><div id="signal"></div></div><button id="endTake">结束</button></div><div class="tiles"><div>和弦<b id="earChord"></b></div><div>右手节奏<b id="earBeat"></b></div><div>唱词入拍<b id="earVoice"></b></div></div><div id="heardLine"></div></div>
+<div class="sheet">
+<div class="row"><h2><i data-i="pulse"></i>弹唱对拍</h2><div id="measures"></div><button id="key" aria-label="读谱" class="quiet"><i data-i="help"></i>读谱</button></div>
+<div id="ticks"></div><div id="extra" hidden></div>
+<div id="endingPreview" hidden></div>
+<div class="foot"><i data-i="bulb"></i><span id="tip"></span></div>
+</div></section>
+<div class="hands"><section class="panel"><div class="row"><h2><i data-i="grid"></i>左手换和弦</h2><button id="more" class="quiet">查看指法 <i data-i="chev"></i></button></div><div id="pair"></div><div id="change"></div></section>
+<section class="panel right"><div class="row"><h2><i data-i="hand"></i>右手拨弦</h2><span id="count"></span></div><div id="plucks"></div><div id="act"></div><div id="finger"></div></section></div>
+</main></div>
+<div class="wrap sub" id="mySongs" hidden><div class="row"><h1>我的曲库</h1><button class="primary" id="addSong">＋ 上传新谱</button></div><p>谱子保存在这个浏览器里。可导出练习文本备份，换设备时再导入。</p><div id="songList"></div></div>
+<div class="wrap sub" id="library" hidden><h1>和弦图鉴</h1><p>从左到右为六弦到一弦，品位从变调夹算起。点按和弦卡查看指法和实际换法。</p><div id="cards"></div></div>
+<div class="wrap sub" id="source" hidden><div class="row"><h1>泪桥 · 原谱</h1><div id="pages"></div><button id="zoom"><i data-i="zoom"></i>放大</button></div><p>革命吉他制谱 · 变调夹 6 品 · 可放大后左右滑动</p><div id="paper"><img alt="泪桥原谱" id="scan"><object id="pdfView" type="application/pdf" hidden></object><a id="pdfLink" hidden target="_blank" rel="noopener">打开 PDF</a><div id="plain" hidden></div></div></div>
+<footer><div id="progress"><div></div></div><div class="wrap controls">
+<div class="tempo"><button id="slower" aria-label="减速"><i data-i="minus"></i></button><button id="speed"><strong>50</strong> BPM</button><button id="faster" aria-label="加速"><i data-i="plus"></i></button></div>
+<div class="transport"><button id="back" aria-label="前一句"><i data-i="prev"></i></button><button id="stepback" aria-label="上一格"><i data-i="left"></i></button><button id="play" aria-label="播放"></button><button id="step" aria-label="下一格"><i data-i="right"></i></button><button id="next" aria-label="后一句"><i data-i="next"></i></button></div>
+<div class="settings"><button id="loop"><i data-i="loop"></i><span>单句循环</span></button><button id="sound" aria-label="音轨设置"><i data-i="sliders"></i><span>音轨</span></button></div></div></footer>
+<dialog id="box"><div class="row"><h2 id="boxtitle"></h2><button id="close" aria-label="关闭"><i data-i="close"></i></button></div><div id="body"></div></dialog>
+<script src="score.js"></script><script src="app.js"></script><script src="chain.js"></script><script src="songs.js"></script><script src="dsp.js"></script><script src="input.js"></script><script src="coach.js"></script><script src="takes.js"></script><script src="rhythm.js"></script><script src="listen.js"></script><script src="soundcheck.js"></script></body></html>
