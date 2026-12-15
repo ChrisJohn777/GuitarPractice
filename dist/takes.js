@@ -6,7 +6,7 @@ const Takes=(()=>{
   button.setAttribute('aria-expanded',String(!tools.hidden))
   button.textContent=tools.hidden?'更多工具 ▾':'收起工具 ▴'
  }
- const pad=.26, names=['本次录音','谱面示范','上次录音'], colors=['#89eed0','#bbafff','#f8c48d']
+ const pad=.26, names=['本次录音','谱面示范','上次录音','最佳录音'], colors=['#89eed0','#bbafff','#f8c48d','#9bcaff']
  let current,dbJob,offset=0,click=false,preferredTrack='2'
  const temp=new Map()
  function db(){
@@ -72,7 +72,7 @@ const Takes=(()=>{
    return result
   })
  }
- function finish(s,r,now,issue){
+ function finish(s,r,now,issue,early){
   const view=s.take
   const max=s.pcm.reduce((a,b)=>Math.max(a,Math.abs(b)),0)
   if(max<.000002||!s.samples){
@@ -84,7 +84,7 @@ const Takes=(()=>{
   const items=[clip,...view.items.slice(0,1)]
   temp.set(view.key,items)
   const message=issue||(!s.attacks.length?'已录到声音，但没有辨清起音。请回听并检查收音。':'')
-  show(view.p,view.begin,message)
+  show(view.p,view.begin,message,!early&&!issue&&view.round?view.round:0)
   pairs(view.key,items).then(()=>{
    if(temp.get(view.key)===items)temp.delete(view.key)
    if(current?.items===items&&$('takeStore'))$('takeStore').textContent='已保存到此浏览器。'
@@ -153,7 +153,11 @@ const Takes=(()=>{
  function halt(v){
   if(!v)return
   cancelAnimationFrame(v.raf)
-  if(v.player){v.player.onended=null;v.player.stop();v.player.disconnect();v.gain.disconnect();v.player=null}
+  if(v.player){
+   v.player.onended=null
+   for(const {source,gain} of v.mix){source.stop();source.disconnect();gain.disconnect()}
+   v.player=null;v.mix=null
+  }
   v.chain=null
  }
  function update(v){
@@ -161,7 +165,7 @@ const Takes=(()=>{
   const pct=v.pos/v.duration*100
   $('takeNeedle').style.left='calc('+pct+'% + var(--label) * '+(1-pct/100)+' - 1px)';$('takeSeek').value=v.pos
   $('takeTime').textContent=v.pos.toFixed(1)+' / '+v.duration.toFixed(1)+' s'
-  $('takePlay').innerHTML=icon(v.player?'pause':'play',17)+(v.player?'暂停':v.id===1?'听示范':v.id===2?'听上次':'听本次')
+  $('takePlay').innerHTML=icon(v.player?'pause':'play',17)+(v.player?'暂停':v.id===1?'听示范':v.id===2?'听上次':v.id===3?'听最佳':'听本次')
   $$('[data-lane]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.lane===v.id)))
   const at=v.pos-pad
   const i=v.p.hits.findLastIndex(h=>h.at<=at)
@@ -170,26 +174,52 @@ const Takes=(()=>{
    $$('.takeHit').forEach((r,j)=>r.classList.toggle('litHit',i===j))
   }
  }
- function play(v,id,start=0,end=v.duration,chain=null){
-  halt(v)
+ // All lanes share the same audio clock. Switching never restarts a source.
+ function switchLane(v,id){
   if(!v.tracks[id])return
-  const ctx=audio(),clip=v.tracks[id]
-  const from=Math.floor(start*clip.rate),to=Math.min(clip.pcm.length,Math.ceil(end*clip.rate))
-  const player=v.player=ctx.createBufferSource(),buffer=ctx.createBuffer(1,Math.max(1,to-from),clip.rate)
-  buffer.copyToChannel(clip.pcm.subarray(from,to),0);player.buffer=buffer
-  const gain=v.gain=ctx.createGain();gain.gain.value=Math.min(40,.55/(clip.max||1))
-  player.connect(gain);gain.connect(ctx.destination)
-  v.id=id;v.pos=start;v.chain=chain;v.start=ctx.currentTime-start
+  if(v.round)endLoop(v,true)
+  if(!v.player)return play(v,id,v.pos>=v.duration-.02?0:v.pos)
+  const at=ac.currentTime
+  v.id=id;v.chain=null
+  for(const lane of v.mix){
+   const param=lane.gain.gain
+   if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(at)
+   else {const value=param.value;param.cancelScheduledValues(at);param.setValueAtTime(value,at)}
+   param.linearRampToValueAtTime(lane.id===id?lane.level:0,at+.012)
+  }
+  update(v)
+ }
+ function play(v,id,start=0,end=v.duration,chain=null,done=null){
+  halt(v)
+  if(!v.tracks[id]||end<=start)return
+  const ctx=audio()
+  v.mix=[]
+  v.tracks.forEach((clip,i)=>{
+   if(!clip)return
+   const source=ctx.createBufferSource(),gain=ctx.createGain()
+   const buffer=ctx.createBuffer(1,Math.ceil((end-start)*clip.rate),clip.rate)
+   buffer.copyToChannel(clip.pcm.subarray(Math.floor(start*clip.rate),Math.ceil(end*clip.rate)),0)
+   source.buffer=buffer
+   const level=Math.min(40,.55/(clip.max||1))
+   gain.gain.value=i===id?level:0
+   source.connect(gain);gain.connect(ctx.destination)
+   v.mix.push({id:i,source,gain,level})
+  })
+  const player=v.player=v.mix[0].source
+  const when=ctx.currentTime+.015
+  v.id=id;v.pos=start;v.chain=chain;v.start=when-start
   player.onended=()=>{
    if(v.player!==player)return
-   v.player=null;player.disconnect();gain.disconnect()
-   if(chain)return play(v,chain.id,start,end)
+   const next=v.chain
+   halt(v)
+   if(next)return play(v,next.id,start,end)
    v.pos=end>=v.duration-.01?0:start;update(v)
+   if(done&&v.round&&v===current&&$('box').open&&!document.hidden)done()
   }
-  player.start(0)
+  for(const lane of v.mix)lane.source.start(when,0,end-start)
   const tick=()=>{
    if(v.player!==player)return
-   v.pos=Math.min(end,ctx.currentTime-v.start)
+   v.pos=Math.max(start,Math.min(end,ctx.currentTime-v.start))
    $('takeNeedle').style.left='calc('+v.pos/v.duration*100+'% + var(--label) * '+(1-v.pos/v.duration)+' - 1px)';$('takeSeek').value=v.pos
    $('takeTime').textContent=v.pos.toFixed(1)+' / '+v.duration.toFixed(1)+' s'
    if(v.p.hits.findLastIndex(h=>h.at<=v.pos-pad)!==v.last)update(v)
@@ -198,6 +228,8 @@ const Takes=(()=>{
   update(v);tick()
  }
  function ab(v,start=0,end=v.duration){
+  endLoop(v)
+
   const id=+$('takeAgainst').value
   if(!v.tracks[id])return play(v,0,start,end)
   play(v,id,start,end,{id:0})
@@ -241,9 +273,11 @@ const Takes=(()=>{
   <div id="takeActions" class="takeFlex">
    <button class="primary" id="begin" disabled><i></i>开始录音</button>
    <label><input type="checkbox" id="takeClick">节拍器</label>
+   <label><input type="checkbox" id="repeatTake">连续练习</label>
    <span id="takeStore" role="status"></span>
   </div>
   <div class="warning" role="alert" id="micError"></div>
+  <div id="loopInfo" hidden><span id="loopStatus" role="status"></span><button id="stopLoop" hidden>结束连练 · 空格</button></div>
   <div id="takeSummary"></div>
   <div id="takeWaves"><div id="takeNeedle"></div></div>
   <div class="takeTransport">
@@ -255,6 +289,7 @@ const Takes=(()=>{
    <select id="takeAgainst" aria-label="对比对象"><option value="1">谱面示范</option><option value="2">上次录音</option></select>
    <span>→ 本次录音</span><button class="opt" id="takePair">依次试听</button>
   </div>
+  <div id="favoriteRow" class="takeFlex" hidden><button id="saveBest"></button><span id="bestStatus" role="status"></span></div>
   <div id="takeHints">点波形试听示范，建议戴耳机。</div>
   <details class="takeFold"><summary>收音与延迟设置</summary>
    <div class="takeFlex"><button id="takeTest">收音测试</button><button id="takeMore">延迟补偿</button></div>
@@ -277,26 +312,31 @@ const Takes=(()=>{
     <select aria-label="选择已录音频" id="takeFile"></select>
     <button id="takeDownload">下载 WAV</button><button id="takeDelete">删除</button>
    </div>
-  <p id="takePolicy">每段同速度保留最近两次，仅存此浏览器。试听自动平衡音量，WAV 保留原始音量。</p>
+  <p id="takePolicy">相同片段和速度仅在此浏览器保留最近两次与一条最佳录音。试听自动平衡音量，WAV 保留原始音量。</p>
   <button id="takeClear">清除所有曲目的录音</button>
   <div id="takeAsk" hidden><span></span><button id="takeNo">取消</button><button id="takeYes">确认删除</button></div>
   </details>
  </div>`
  function files(v){
   const file=$('takeFile')
-  v.items.forEach((clip,i)=>{
+  file.replaceChildren()
+  const choices=[...v.items]
+  if(v.tracks[3])choices.push(v.tracks[3])
+  $('takeFiles').hidden=!choices.length
+  choices.forEach((clip,i)=>{
    const d=new Date(clip.time)
    const date=d.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
-   file.add(new Option((i?'上次':'本次')+' · '+date,i))
+   file.add(new Option((i===v.items.length?'最佳':i?'上次':'本次')+' · '+date,i))
   })
   $('takeDownload').onclick=()=>{
-   const clip=v.items[+file.value],a=document.createElement('a')
+   const clip=choices[+file.value],a=document.createElement('a')
    a.href=URL.createObjectURL(wav(clip));a.download=(custom?.title||'泪桥')+'-第'+(v.p.part+1)+(bars[v.p.last].part===v.p.part?'':'-'+(bars[v.p.last].part+1))+'句-'+bpm+'bpm-'+clip.time+'.wav'
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }
   function ask(all){
+   endLoop(v)
    halt(v);update(v)
-   const idx=+file.value
+   const idx=+file.value,isBest=!all&&idx===v.items.length
    $('takeAsk').hidden=false
    $('takeAsk').querySelector('span').textContent=all?'删除此浏览器中所有曲目的录音？':'删除'+file.options[idx].text+' 的录音？'
    $('takeNo').onclick=()=>$('takeAsk').hidden=true
@@ -304,10 +344,12 @@ const Takes=(()=>{
     const values=all?[]:v.items.filter((_,i)=>i!==idx)
     $('takeYes').disabled=true
     try{
-     await pairs(all?null:v.key,values)
-     if(all)temp.clear();else temp.delete(v.key)
+     if(isBest)await pairs('best:'+v.key,[])
+     else await pairs(all?null:v.key,values)
+     if(all)temp.clear();else if(!isBest)temp.delete(v.key)
      if(v===current)show(v.p,v.begin)
     }catch{
+     if(isBest){if(v===current)show(v.p,v.begin,'未能删除最佳录音，请重试。');return}
      if(all)temp.clear();else temp.set(v.key,values)
      if(v===current)show(v.p,v.begin,'已移除本页暂存，无法确认浏览器存储中的删除结果。')
     }
@@ -317,20 +359,46 @@ const Takes=(()=>{
   $('takeDelete').onclick=()=>ask(false)
   $('takeClear').onclick=()=>ask(true)
  }
- function close(){halt(current);current=null;$('box').classList.remove('takesBox')}
+ function endLoop(v,keep=false){
+  if(!v?.round)return
+  v.round=0;clearInterval(v.rest)
+  if(!keep){halt(v);update(v)}
+  $('repeatTake').checked=false
+  $('loopInfo').hidden=$('stopLoop').hidden=true
+  $('begin').disabled=!v.items
+ }
+ function phase(v,text){
+  $('loopInfo').hidden=$('stopLoop').hidden=false
+  $('loopStatus').textContent='第 '+v.round+' 轮 · '+text
+  $('begin').disabled=true
+ }
+ function listenBack(v){
+  phase(v,'回听本次')
+  play(v,0,0,v.duration,null,()=>{
+   let left=3
+   phase(v,'休息 3 秒')
+   v.rest=setInterval(()=>{
+    if(!v.round||current!==v||!$('box').open||document.hidden){clearInterval(v.rest);return}
+    if(--left){phase(v,'休息 '+left+' 秒');return}
+    clearInterval(v.rest);v.round++;v.record()
+   },1000)
+  })
+ }
+ function close(){clearInterval(current?.rest);halt(current);current=null;$('box').classList.remove('takesBox')}
  function recordingKey(p,tempo){
   return JSON.stringify([custom?.id||'bridge',p.lo,p.hi,tempo,capo,p.hits.map(h=>[h.at,h.c,h.x,h.tones])])
  }
- async function show(p,begin,message=''){
+ async function show(p,begin,message='',round=0){
   close()
   const key=recordingKey(p,bpm)
-  const v=current={key,p,begin,tracks:[],duration:p.dur+pad*2,pos:0,id:1}
+  const v=current={key,p,begin,round,tracks:[],duration:p.dur+pad*2,pos:0,id:1}
   openBox('录音对比',template);$('box').classList.add('takesBox');$('box').scrollTop=0
   $('takePart').textContent=bars[p.last].part===p.part?'第 '+(p.part+1)+' 句 · '+lines[p.part].title:'连段练习 · '+Rhythm.rangeName(p)
   $('takeInfo').textContent=(bars[p.last].part===p.part?Rhythm.rangeName(p):(p.last-p.first+1)+' 小节')+' · '+bpm+' BPM · '+p.dur.toFixed(1)+' 秒'
   $('takeSeek').disabled=true;$('takeSeek').max=v.duration;$('takeSummary').textContent='正在准备…'
   $('micError').textContent=message
   $('takeResults').hidden=$('takeAB').hidden=true
+  $('repeatTake').disabled=true
   $('takeClick').checked=click
   $('takeClick').onchange=e=>click=e.target.checked
   $('takeMore').onclick=()=>$('takeDelay').hidden=!$('takeDelay').hidden
@@ -339,13 +407,14 @@ const Takes=(()=>{
   $('takeTest').onclick=()=>{close();openSoundCheck()}
   if(p.dur>60)$('takePolicy').append(' 超过 60 秒的录音会降低存储采样率以节省空间。')
   const ref=reference(p).catch(()=>null)
-  const items=await load(key),guide=await ref
+  const bestKey='best:'+key
+  const [items,guide,best]=await Promise.all([load(key),ref,load(bestKey)])
   if(v!==current||!$('box').open)return
-  v.items=items;v.tracks=[items[0],guide,items[1]]
+  v.items=items;v.tracks=[items[0],guide,items[1],best[0]]
   v.id=items.length?0:1
   if(!guide)$('micError').textContent='浏览器未能生成示范音，可录音并对照谱面拍点。'
   $('takeSummary').textContent=summary(v)
-  $('takeFiles').hidden=!items.length
+  $('takeFiles').hidden=!items.length&&!best.length
   if(items.length){
    $('takeScore').before($('takeSummary'))
    $('takeScore').innerHTML=Rhythm.panel(p,items[0],items[1])
@@ -374,41 +443,92 @@ const Takes=(()=>{
   $('takePair').disabled=!guide&&items.length<2
   $('takeStore').textContent=temp.has(key)?'本页暂存中。':items.length?'已保存到此浏览器。':''
   if(items.length){
-   $('takeHints').textContent=(items[0].seconds<p.dur-.12?'本次提前结束。':'')+'点波形切换。'+(items.length===1?'再录一次可对比上次录音。':'再录将覆盖上次，可先下载。')
+   $('takeHints').textContent=(items[0].seconds<p.dur-.12?'本次提前结束。':'')+'按数字键或点波形切换。'+(items.length===1?'再录一次可对比上次录音。':'再录将覆盖上次，可先下载。')
    $('begin').innerHTML='<i></i>再录一次'
   }
-  v.tracks.forEach((track,i)=>{
-   if(!track)return
+  function renderLanes(){
+   $('takeWaves').querySelectorAll('button').forEach(el=>el.remove())
+   $('favoriteRow').hidden=!items.length&&!v.tracks[3]
+   $('saveBest').hidden=!items.length
+   $('saveBest').textContent=v.tracks[3]?.time===items[0]?.time?'取消最佳':v.tracks[3]?'替换最佳':'☆ 本次设为最佳'
+   $('bestStatus').textContent=v.tracks[3]?'最佳已单独保留':''
+   for(const i of [1,0,2,3]){
+   const track=v.tracks[i]
+   if(!track)continue
    const lane=document.createElement('button')
-   lane.dataset.lane=i;lane.style.setProperty('--lane',colors[i])
-   lane.innerHTML='<span>'+names[i]+'</span><canvas aria-hidden="true"></canvas>'
+   lane.setAttribute('aria-keyshortcuts',String([2,1,3,4][i]));lane.dataset.lane=i;lane.style.setProperty('--lane',colors[i])
+   lane.innerHTML='<span>'+[2,1,3,4][i]+' '+names[i]+'</span><canvas aria-hidden="true"></canvas>'
    $('takeWaves').append(lane);draw(lane.querySelector('canvas'),track,v,i)
-   lane.onclick=()=>play(v,i,v.pos>=v.duration-.02?0:v.pos)
-  })
+   lane.onclick=()=>switchLane(v,i)
+   }
+  }
+  renderLanes()
+  $('saveBest').onclick=async()=>{
+   const prior=v.tracks[3],next=prior?.time===items[0].time?null:items[0]
+   if(prior&&!confirm(next?'用本次替换已保存的最佳录音？':'取消单独保留这条最佳录音？'))return
+   endLoop(v);halt(v);$('saveBest').disabled=true
+   try{
+    await pairs(bestKey,next?[next]:[])
+    if(current!==v)return
+    v.tracks[3]=next
+    if(v.id===3)v.id=0
+    renderLanes();files(v);update(v)
+   }catch{if(current===v)$('bestStatus').textContent='无法保存，请检查本地空间。'}
+   finally{if(current===v)$('saveBest').disabled=false}
+  }
   $('takeSeek').disabled=$('takePlay').disabled=!v.tracks[v.id]
   $('takePlay').onclick=()=>{
+   endLoop(v,true)
    if(v.player){halt(v);update(v)}
    else play(v,v.id,v.pos>=v.duration-.02?0:v.pos)
   }
   $('takeSeek').oninput=e=>{
+   endLoop(v,true)
    const t=+e.target.value
    if(v.player&&t<v.duration)play(v,v.id,t)
    else{halt(v);v.pos=t;update(v)}
   }
   $('takePair').onclick=()=>ab(v)
   $('begin').disabled=false
-  $('begin').onclick=async()=>{
+  $('repeatTake').checked=!!v.round&&!!guide
+  $('repeatTake').disabled=!guide
+  $('repeatTake').onchange=()=>{
+   if(!$('repeatTake').checked)endLoop(v)
+   $('loopInfo').hidden=!$('repeatTake').checked
+   $('loopStatus').textContent='先听示范，再循环录音、回听和休息 3 秒。仅保留最近两次和已标记的最佳。'
+  }
+  $('stopLoop').onclick=()=>endLoop(v)
+  $('begin').onclick=()=>{
+   if(!$('repeatTake').checked)return v.record()
+   v.round=1;phase(v,'试听示范')
+   play(v,1,0,v.duration,null,v.record)
+  }
+  v.record=async()=>{
+   if(current!==v||!$('box').open||document.hidden)return
    halt(v);update(v)
    const panel=document.querySelector('.takeView')
    panel.inert=true
    try{await begin(p,1,click,false,offset/1000,v)}
-   finally{panel.inert=false}
+   finally{panel.inert=false;if(current===v&&$('box').open)endLoop(v)}
   }
   rows(v);files(v);update(v)
+  if(v.round&&guide&&!document.hidden)listenBack(v)
+  else v.round=0
  }
  $('box').addEventListener('close',()=>{if(!$('box').open)close()})
  window.addEventListener('pagehide',close)
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&current){halt(current);update(current)}})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&current){endLoop(current);halt(current);update(current)}})
+ window.addEventListener('keydown',e=>{
+  const v=current
+  if(!v||!$('box').open||e.altKey||e.metaKey||e.ctrlKey)return
+  if(v.round&&(e.code==='Space'||e.key==='Escape')){
+   e.preventDefault();e.stopImmediatePropagation();window.cancelListen?.();endLoop(v);return
+  }
+  if(!v.items||e.target.closest('select,textarea,input:not([type=checkbox])')||e.repeat||document.querySelector('.takeView')?.inert)return
+  if(['1','2','3','4'].includes(e.key)){
+   e.preventDefault();switchLane(v,[1,0,2,3][+e.key-1])
+  }
+ },true)
  async function forSong(decode,visit){
   const keys=new Set(temp.keys())
   let failure
@@ -421,6 +541,7 @@ const Takes=(()=>{
    stored.forEach(key=>keys.add(key))
   }catch(e){failure=e}
   for(const key of keys){
+   if(key.startsWith("best:"))continue
    const p=decode(key)
    if(p)visit(p,temp.has(key)?temp.get(key):await pairs(key))
   }

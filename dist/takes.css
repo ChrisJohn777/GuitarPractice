@@ -116,3 +116,9 @@ button.barGrade:hover{background:#24394a;border-color:#64827c}
 #takePlay{white-space:nowrap}
 #takeTime{white-space:nowrap}
 @media(max-width:480px){.listenTools #compare{padding:9px 11px;font-size:14px}.listenTools button{padding:6px;font-size:13px}#takeStore{margin:0}#takeTime{font-size:11px}}
+#loopInfo:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mint);background:#1a3434;padding:10px;border-radius:12px;margin-bottom:10px}
+#stopLoop{color:#ffbba4;white-space:nowrap}
+#favoriteRow{font-size:13px;color:var(--muted);margin:4px 0}
+#saveBest{color:#ffd099;font-size:14px;padding:6px 0}
+#takeWaves{--label:96px}
+@media(max-width:730px){#takeWaves{--label:83px}#takeWaves button{font-size:12px}#takeActions label{font-size:13px}}

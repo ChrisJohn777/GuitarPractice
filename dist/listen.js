@@ -85,7 +85,7 @@
    for(let i=4;i>0;i--)tone(i===4?1480:1020,s.zero-i*4*s.unit,.07,.13,'k')
    s.nextClick=0;s.lastStep=-2;s.lastUpdate=-10
    meter.hidden=false;document.body.classList.add('listening')
-   $('meterTitle').textContent='预备 · '+bpm+' BPM';$('endTake').textContent='结束'
+   $('meterTitle').textContent='预备 · '+bpm+' BPM';$('endTake').textContent=take?.round?'结束连练 · 第 '+take.round+' 轮':'结束'
    $('heardLine').hidden=!speech;$('heardLine').textContent='文字识别准备中'
    $('listenBar').scrollIntoView({block:'nearest'})
    document.querySelector('.stage').scrollIntoView({block:'start'})
@@ -192,7 +192,7 @@
   const inputIssue=MicIn.problem(s)
   release(s);stop()
   B=s.seq[0].b;T=s.seq[0].t;render()
-  if(s.take){Takes.finish(s,r,now,inputIssue);return}
+  if(s.take){Takes.finish(s,r,now,inputIssue,early);return}
   const locationOf=h=>s.first===s.last?'':(bars[s.first].part!==bars[s.last].part?(bars[h.b].part+1)+'句 ':'')+Chain.position(h.b)+'节 · '
   const summary=arr=>arr.filter(a=>a.state===1).length+' / '+arr.filter(a=>a.state).length+' · 共 '+arr.length
   const rows=(title,arr,kind)=>{
@@ -246,7 +246,11 @@
  $('box').addEventListener('close',()=>{if(session&&!session.active)abort()})
  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()})
  window.addEventListener('pagehide',abort)
- window.addEventListener('keydown',e=>{if(session){if(e.code==='Space'||e.key==='Escape'){e.preventDefault();abort()}e.stopImmediatePropagation()}},true)
+ window.addEventListener('keydown',e=>{if(session){if(e.code==='Space'||e.key==='Escape'){
+   e.preventDefault()
+   if(session.take?.round&&session.active&&e.code==='Space')finish(session,true)
+   else abort()
+  }e.stopImmediatePropagation()}},true)
  document.addEventListener('click',e=>{if(session?.active&&!e.target.closest('#endTake')){e.preventDefault();e.stopImmediatePropagation();if(e.target.closest('#play'))finish(session,true)}},true)
  window.clearReview=()=>{Rhythm.clearLive();last=null;$('reviewTake').hidden=true}
 })()
